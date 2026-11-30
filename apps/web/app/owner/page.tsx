@@ -179,12 +179,20 @@ export default async function OwnerOverviewPage() {
         )}
       </div>
 
-      <Link
-        href="/owner/stations"
-        className="inline-block rounded-md border border-neutral-700 px-4 py-2 text-sm hover:bg-base-800"
-      >
-        Manage stations →
-      </Link>
+      <div className="flex flex-wrap gap-3">
+        <Link
+          href="/owner/stations"
+          className="inline-block rounded-md border border-neutral-700 px-4 py-2 text-sm hover:bg-base-800"
+        >
+          Manage stations →
+        </Link>
+        <Link
+          href="/owner/chargers"
+          className="inline-block rounded-md border border-neutral-700 px-4 py-2 text-sm hover:bg-base-800"
+        >
+          Manage chargers →
+        </Link>
+      </div>
     </div>
   )
 }
