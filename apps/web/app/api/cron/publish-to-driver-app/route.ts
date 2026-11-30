@@ -2,6 +2,8 @@ import { createClient } from '@supabase/supabase-js'
 import { NextResponse } from 'next/server'
 
 export const dynamic = 'force-dynamic'
+export const revalidate = 0
+export const fetchCache = 'force-no-store'
 
 // Takes the city from the end of the address, for example "Main Road, Tamale" gives "Tamale".
 const cityFromAddress = (address: string | null) => {
@@ -31,7 +33,14 @@ export async function GET(request: Request) {
 
   const os = createClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.SUPABASE_SERVICE_ROLE_KEY!
+    process.env.SUPABASE_SERVICE_ROLE_KEY!,
+    {
+      auth: { persistSession: false },
+      global: {
+        // Never reuse an old answer: always ask the database for fresh data.
+        fetch: (input: any, init: any) => fetch(input, { ...init, cache: 'no-store' }),
+      },
+    }
   )
 
   const { data: stations, error } = await os
@@ -40,7 +49,10 @@ export async function GET(request: Request) {
     .eq('status', 'active')
 
   if (error || !stations) {
-    return NextResponse.json({ error: 'Failed to load stations' }, { status: 500 })
+    return NextResponse.json(
+      { error: 'Failed to load stations', detail: error?.message ?? null },
+      { status: 500 }
+    )
   }
 
   // OS chargers that were linked by hand keep using their main-app charger id.
@@ -84,6 +96,7 @@ export async function GET(request: Request) {
           'x-publish-secret': publishSecret,
         },
         body: JSON.stringify(payload),
+        cache: 'no-store',
       })
       const body: any = await res.json().catch(() => null)
 
@@ -113,5 +126,9 @@ export async function GET(request: Request) {
     }
   }
 
-  return NextResponse.json({ published: results.filter((r) => r.ok).length, results })
+  return NextResponse.json({
+    published: results.filter((r) => r.ok).length,
+    seen: (stations as any[]).map((s) => s.name),
+    results,
+  })
 }
