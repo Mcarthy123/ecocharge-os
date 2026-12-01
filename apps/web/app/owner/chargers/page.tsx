@@ -6,7 +6,17 @@ import { revalidatePath } from 'next/cache'
 import { createClient as createAdminClient } from '@supabase/supabase-js'
 import { createClient } from '@/lib/supabase/server'
 
-const CONNECTORS = ['Type 2', 'CCS2', 'CHAdeMO', 'GB/T', 'Type 1']
+// "value" is what the database accepts (see the chargers_connector_type_check rule).
+// "label" is what the owner sees on screen.
+const CONNECTORS = [
+  { value: 'Type2', label: 'Type 2' },
+  { value: 'CCS2', label: 'CCS2' },
+  { value: 'CHAdeMO', label: 'CHAdeMO' },
+  { value: 'GBT', label: 'GB/T' },
+]
+
+const connectorLabel = (value: string | null) =>
+  value ? CONNECTORS.find((c) => c.value === value)?.label ?? value : null
 
 const STATUS_STYLES: Record<string, string> = {
   available: 'bg-accent/20 text-accent',
@@ -60,7 +70,7 @@ async function addCharger(formData: FormData) {
   if (!/^[A-Za-z0-9_-]{3,40}$/.test(chargePointId)) {
     fail('The Charge Point ID must be 3 to 40 letters, numbers, dashes or underscores.')
   }
-  if (!CONNECTORS.includes(connector)) {
+  if (!CONNECTORS.some((c) => c.value === connector)) {
     fail('Choose a connector type.')
   }
   if (!Number.isFinite(powerKw) || powerKw <= 0 || powerKw > 1000) {
@@ -214,7 +224,7 @@ export default async function OwnerChargersPage({
                       <div>
                         <p className="text-sm font-medium">{c.ocpp_charge_point_id}</p>
                         <p className="text-xs text-neutral-500">
-                          {c.connector_type ?? 'Connector not set'}
+                          {connectorLabel(c.connector_type) ?? 'Connector not set'}
                           {c.power_kw != null ? ` · ${c.power_kw} kW` : ''}
                           {' · '}
                           {c.last_heartbeat_at
@@ -245,10 +255,10 @@ export default async function OwnerChargersPage({
                   className={inputClass}
                 />
                 <div className="grid grid-cols-2 gap-2">
-                  <select name="connector" defaultValue="Type 2" className={inputClass}>
+                  <select name="connector" defaultValue="Type2" className={inputClass}>
                     {CONNECTORS.map((c) => (
-                      <option key={c} value={c}>
-                        {c}
+                      <option key={c.value} value={c.value}>
+                        {c.label}
                       </option>
                     ))}
                   </select>
