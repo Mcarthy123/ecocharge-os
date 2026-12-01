@@ -16,6 +16,7 @@ const cityFromAddress = (address: string | null) => {
 
 // Publishes every ACTIVE (approved) station and its chargers to the main app,
 // so drivers can see and reserve them. Safe to run again and again.
+// A station with no location is skipped, because the main app cannot place it on the map.
 export async function GET(request: Request) {
   const authHeader = request.headers.get('authorization')
   if (!process.env.CRON_SECRET || authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
@@ -66,6 +67,17 @@ export async function GET(request: Request) {
   const results: any[] = []
 
   for (const s of stations as any[]) {
+    // Without a location the main app cannot show the station, so do not publish it.
+    if (s.lat == null || s.lng == null) {
+      results.push({
+        station: s.name,
+        ok: false,
+        skipped: true,
+        error: 'Skipped: this station has no location (lat and lng) set in OS.',
+      })
+      continue
+    }
+
     const { data: chargers } = await os
       .from('chargers')
       .select('id, ocpp_charge_point_id')
@@ -128,6 +140,7 @@ export async function GET(request: Request) {
 
   return NextResponse.json({
     published: results.filter((r) => r.ok).length,
+    skipped: results.filter((r) => r.skipped).length,
     seen: (stations as any[]).map((s) => s.name),
     results,
   })
