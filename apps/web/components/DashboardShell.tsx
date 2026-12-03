@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { usePathname } from 'next/navigation'
+import { usePathname, useRouter } from 'next/navigation'
+import { createClient } from '@/lib/supabase/client'
 
 export function DashboardShell({
   section,
@@ -14,12 +15,39 @@ export function DashboardShell({
   children: React.ReactNode
 }) {
   const [open, setOpen] = useState(false)
+  const [email, setEmail] = useState<string | null>(null)
+  const [signingOut, setSigningOut] = useState(false)
   const pathname = usePathname() ?? ''
+  const router = useRouter()
 
   // Close the phone menu whenever the page changes
   useEffect(() => {
     setOpen(false)
   }, [pathname])
+
+  // Show who is logged in
+  useEffect(() => {
+    let cancelled = false
+    createClient()
+      .auth.getUser()
+      .then(({ data }) => {
+        if (!cancelled) setEmail(data.user?.email ?? null)
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  async function handleLogout() {
+    setSigningOut(true)
+    try {
+      await createClient().auth.signOut()
+    } finally {
+      router.push('/login')
+      router.refresh()
+    }
+  }
 
   // The most specific nav item that matches the current page is the active one
   const activeHref = navItems
@@ -50,13 +78,32 @@ export function DashboardShell({
     </div>
   )
 
+  const account = (
+    <div className="mt-auto border-t border-neutral-900 pt-4">
+      {email && (
+        <p className="mb-2 truncate px-2 text-xs text-neutral-500" title={email}>
+          {email}
+        </p>
+      )}
+      <button
+        type="button"
+        onClick={handleLogout}
+        disabled={signingOut}
+        className="block w-full rounded-md border border-neutral-800 px-2 py-2 text-left text-sm text-neutral-300 hover:bg-base-800 hover:text-neutral-100 disabled:opacity-60"
+      >
+        {signingOut ? 'Logging out…' : 'Log out / switch account'}
+      </button>
+    </div>
+  )
+
   return (
     <div className="min-h-screen md:flex">
       {/* Laptop and tablet: fixed sidebar */}
-      <aside className="hidden w-56 shrink-0 border-r border-neutral-900 bg-base-900 p-4 md:block">
+      <aside className="hidden w-56 shrink-0 border-r border-neutral-900 bg-base-900 p-4 md:flex md:flex-col">
         <div className="mb-6">{brand}</div>
         <p className="mb-3 px-2 text-xs uppercase tracking-wide text-neutral-500">{section}</p>
         {nav}
+        {account}
       </aside>
 
       {/* Phone: top bar with a menu button */}
@@ -79,7 +126,7 @@ export function DashboardShell({
       {open && (
         <div className="fixed inset-0 z-40 md:hidden">
           <div className="absolute inset-0 bg-black/60" onClick={() => setOpen(false)} />
-          <aside className="absolute left-0 top-0 h-full w-64 max-w-[80%] overflow-y-auto border-r border-neutral-900 bg-base-900 p-4">
+          <aside className="absolute left-0 top-0 flex h-full w-64 max-w-[80%] flex-col overflow-y-auto border-r border-neutral-900 bg-base-900 p-4">
             <div className="mb-6 flex items-center justify-between">
               {brand}
               <button
@@ -93,6 +140,7 @@ export function DashboardShell({
             </div>
             <p className="mb-3 px-2 text-xs uppercase tracking-wide text-neutral-500">{section}</p>
             {nav}
+            {account}
           </aside>
         </div>
       )}
