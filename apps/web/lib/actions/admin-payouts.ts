@@ -1,26 +1,40 @@
-import { redirect } from 'next/navigation'
+'use server'
+
+import { revalidatePath } from 'next/cache'
+import { createClient as createAdminClient } from '@supabase/supabase-js'
 import { getUserContext } from '@/lib/auth/getUserContext'
-import { DashboardShell } from '@/components/DashboardShell'
 
-const NAV_ITEMS = [
-  { label: 'Overview', href: '/admin' },
-  { label: 'Stations', href: '/admin/stations' },
-  { label: 'Organizations', href: '/admin/organizations' },
-  { label: 'Subscriptions', href: '/admin/subscriptions' },
-  { label: 'Payouts', href: '/admin/payouts' },
-  { label: 'System health', href: '/admin/system-health' },
-]
-
-// Middleware already keeps non-admins out at the network edge; this
-// check is the precise, source-of-truth gate that actually decides
-// what renders — middleware is a fast filter, not the security boundary.
-export default async function AdminLayout({ children }: { children: React.ReactNode }) {
+// Lets a platform admin confirm or reject an owner's payout account.
+// Money is only ever sent to accounts that are "verified".
+export async function setPayoutAccountStatus(formData: FormData) {
   const ctx = await getUserContext()
-  if (!ctx || ctx.platformRole !== 'platform_admin') redirect('/unauthorized')
+  if (!ctx || ctx.platformRole !== 'platform_admin') {
+    console.error('setPayoutAccountStatus: not a platform admin')
+    return
+  }
 
-  return (
-    <DashboardShell section="Platform Admin" navItems={NAV_ITEMS}>
-      {children}
-    </DashboardShell>
+  const id = formData.get('accountId')?.toString()
+  const status = formData.get('status')?.toString()
+  if (!id || !status || !['verified', 'rejected', 'pending'].includes(status)) {
+    console.error('setPayoutAccountStatus: missing or invalid input')
+    return
+  }
+
+  const admin = createAdminClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.SUPABASE_SERVICE_ROLE_KEY!,
+    { auth: { persistSession: false } }
   )
+
+  const { error } = await admin
+    .from('payout_accounts')
+    .update({ status, updated_at: new Date().toISOString() })
+    .eq('id', id)
+
+  if (error) {
+    console.error('setPayoutAccountStatus failed:', error.message)
+    return
+  }
+
+  revalidatePath('/admin/payouts')
 }
