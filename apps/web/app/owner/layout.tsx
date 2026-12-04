@@ -6,6 +6,7 @@ const NAV_ITEMS = [
   { label: 'Overview', href: '/owner' },
   { label: 'Stations', href: '/owner/stations' },
   { label: 'Bookings', href: '/owner/bookings' },
+  { label: 'Earnings', href: '/owner/wallet' },
   { label: 'Subscription', href: '/owner/subscription' },
   { label: 'Employees', href: '/owner/employees' },
   { label: 'Reports', href: '/owner/reports' },
