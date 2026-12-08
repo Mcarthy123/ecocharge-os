@@ -46,7 +46,7 @@ export async function GET(request: Request) {
 
   const { data: stations, error } = await os
     .from('stations')
-    .select('id, name, address, lat, lng, ghana_station_id')
+    .select('id, name, address, lat, lng, ghana_station_id, photos')
     .eq('status', 'active')
 
   if (error || !stations) {
@@ -91,6 +91,7 @@ export async function GET(request: Request) {
         lng: s.lng,
         city: cityFromAddress(s.address),
         ghana_station_id: s.ghana_station_id ?? null,
+        photo_url: Array.isArray(s.photos) && s.photos.length > 0 ? s.photos[0] : null,
       },
       chargers: (chargers ?? [])
         .map((c: any) => ({
