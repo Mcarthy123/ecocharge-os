@@ -10,6 +10,7 @@ const NAV_ITEMS = [
   { label: 'Subscription', href: '/owner/subscription' },
   { label: 'Employees', href: '/owner/employees' },
   { label: 'Reports', href: '/owner/reports' },
+  { label: 'Rewards', href: '/owner/rewards' },
 ]
 
 // Platform admins can also access the owner section (useful for
