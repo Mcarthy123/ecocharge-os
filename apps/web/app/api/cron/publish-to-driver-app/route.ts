@@ -80,7 +80,7 @@ export async function GET(request: Request) {
 
     const { data: chargers } = await os
       .from('chargers')
-      .select('id, ocpp_charge_point_id')
+      .select('id, ocpp_charge_point_id, power_kw, connector_type')
       .eq('station_id', s.id)
 
     const payload = {
@@ -97,6 +97,8 @@ export async function GET(request: Request) {
         .map((c: any) => ({
           id: mapByOsId.get(c.id) ?? c.ocpp_charge_point_id,
           name: c.ocpp_charge_point_id,
+          power_kw: c.power_kw ?? null,
+          connector_type: c.connector_type ?? null,
         }))
         .filter((c: any) => !!c.id),
     }
