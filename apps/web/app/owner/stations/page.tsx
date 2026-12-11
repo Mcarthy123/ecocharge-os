@@ -9,6 +9,18 @@ import StationPhotoUpload from './StationPhotoUpload'
 
 const MAX_PHOTO_BYTES = 1_500_000
 
+// What a station can offer. "value" is stored in the database and shown to drivers.
+const AMENITIES = [
+  { value: 'wifi', label: 'Free Wi-Fi' },
+  { value: 'cafe', label: 'Café' },
+  { value: 'food', label: 'Food' },
+  { value: 'shop', label: 'Shop' },
+  { value: 'restroom', label: 'Restroom' },
+  { value: 'security', label: '24/7 Security' },
+  { value: 'parking', label: 'Parking' },
+  { value: 'lounge', label: 'Waiting lounge' },
+]
+
 async function uploadStationPhoto(formData: FormData) {
   'use server'
 
@@ -86,10 +98,54 @@ async function uploadStationPhoto(formData: FormData) {
   redirect('/owner/stations?saved=1')
 }
 
+async function saveAmenities(formData: FormData) {
+  'use server'
+
+  const fail = (message: string): never =>
+    redirect('/owner/stations?error=' + encodeURIComponent(message))
+
+  const supabase = createClient()
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+  if (!user) redirect('/login')
+
+  const { data: membership } = await supabase
+    .from('organization_members')
+    .select('organization_id')
+    .eq('user_id', user.id)
+    .eq('role', 'owner')
+    .limit(1)
+    .maybeSingle()
+  const orgId = (membership as any)?.organization_id as string | undefined
+  if (!orgId) redirect('/owner/onboarding')
+
+  const stationId = String(formData.get('stationId') ?? '')
+  const allowed = AMENITIES.map((a) => a.value)
+  const chosen = formData.getAll('amenity').map(String).filter((v) => allowed.includes(v))
+  const unique = Array.from(new Set(chosen))
+
+  const { data: updated, error } = await supabase
+    .from('stations')
+    .update({ amenities: unique })
+    .eq('id', stationId)
+    .eq('organization_id', orgId)
+    .select('id')
+  if (error) {
+    fail('Could not save the amenities: ' + error.message)
+  }
+  if (!updated || updated.length === 0) {
+    fail('That station was not found in your organization.')
+  }
+
+  revalidatePath('/owner/stations')
+  redirect('/owner/stations?amenities=1')
+}
+
 export default async function OwnerStationsPage({
   searchParams,
 }: {
-  searchParams: { saved?: string; error?: string }
+  searchParams: { saved?: string; amenities?: string; error?: string }
 }) {
   const supabase = createClient()
 
@@ -111,7 +167,7 @@ export default async function OwnerStationsPage({
 
   const { data: stations } = await supabase
     .from('stations')
-    .select('id, name, address, status, photos, created_at')
+    .select('id, name, address, status, photos, amenities, created_at')
     .eq('organization_id', membership.organization_id)
     .order('created_at', { ascending: false })
 
@@ -130,6 +186,11 @@ export default async function OwnerStationsPage({
       {searchParams.saved && (
         <div className="rounded-lg border border-accent/40 bg-accent/10 p-3 text-sm text-accent">
           Station photo saved.
+        </div>
+      )}
+      {searchParams.amenities && (
+        <div className="rounded-lg border border-accent/40 bg-accent/10 p-3 text-sm text-accent">
+          Amenities saved. Drivers see them within a few minutes.
         </div>
       )}
       {searchParams.error && (
@@ -190,6 +251,40 @@ export default async function OwnerStationsPage({
                   hasPhoto={!!photoUrl}
                   action={uploadStationPhoto}
                 />
+                <form action={saveAmenities} className="space-y-2 border-t border-neutral-800 pt-3">
+                  <input type="hidden" name="stationId" value={station.id} />
+                  <p className="text-xs font-medium text-neutral-400">
+                    What does this station offer?
+                    {station.amenities == null && (
+                      <span className="ml-1 font-normal text-neutral-500">
+                        Not listed yet. Drivers see &quot;not listed&quot; until you save.
+                      </span>
+                    )}
+                  </p>
+                  <div className="grid grid-cols-2 gap-2">
+                    {AMENITIES.map((a) => (
+                      <label key={a.value} className="flex items-center gap-2 text-sm text-neutral-200">
+                        <input
+                          type="checkbox"
+                          name="amenity"
+                          value={a.value}
+                          defaultChecked={Array.isArray(station.amenities) && station.amenities.includes(a.value)}
+                          className="h-4 w-4"
+                        />
+                        {a.label}
+                      </label>
+                    ))}
+                  </div>
+                  <p className="text-xs text-neutral-500">
+                    Anything you leave unticked is shown to drivers as not available.
+                  </p>
+                  <button
+                    type="submit"
+                    className="rounded-md bg-accent px-3 py-2 text-xs font-medium text-base-950 hover:bg-accent-muted"
+                  >
+                    Save amenities
+                  </button>
+                </form>
               </div>
             )
           })}
